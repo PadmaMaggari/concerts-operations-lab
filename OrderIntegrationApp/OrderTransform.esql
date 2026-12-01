@@ -1,0 +1,66 @@
+CREATE COMPUTE MODULE OrderTransform
+
+  CREATE FUNCTION Main() RETURNS BOOLEAN
+  BEGIN
+    DECLARE orderId CHARACTER;
+    DECLARE customerId CHARACTER;
+    DECLARE amountText CHARACTER;
+    DECLARE currency CHARACTER;
+    DECLARE totalAmount DECIMAL;
+
+    IF NOT EXISTS(InputRoot.XMLNSC.Order) THEN
+      THROW USER EXCEPTION SEVERITY 3 MESSAGE 2951
+        VALUES('Invalid order payload: XML root element Order is required');
+    END IF;
+
+    SET orderId = TRIM(CAST(InputRoot.XMLNSC.Order.OrderId AS CHARACTER));
+    SET customerId = TRIM(CAST(InputRoot.XMLNSC.Order.CustomerId AS CHARACTER));
+    SET amountText = TRIM(CAST(InputRoot.XMLNSC.Order.TotalAmount AS CHARACTER));
+    SET currency = UPPER(TRIM(CAST(InputRoot.XMLNSC.Order.Currency AS CHARACTER)));
+
+    IF orderId IS NULL OR orderId = '' THEN
+      THROW USER EXCEPTION SEVERITY 3 MESSAGE 2951
+        VALUES('Invalid order payload: OrderId is required');
+    END IF;
+
+    IF customerId IS NULL OR customerId = '' THEN
+      THROW USER EXCEPTION SEVERITY 3 MESSAGE 2951
+        VALUES('Invalid order payload: CustomerId is required');
+    END IF;
+
+    IF amountText IS NULL OR amountText = '' THEN
+      THROW USER EXCEPTION SEVERITY 3 MESSAGE 2951
+        VALUES('Invalid order payload: TotalAmount is required');
+    END IF;
+
+    SET totalAmount = CAST(amountText AS DECIMAL DEFAULT -1);
+    IF totalAmount <= 0 THEN
+      THROW USER EXCEPTION SEVERITY 3 MESSAGE 2951
+        VALUES('Invalid order payload: TotalAmount must be a positive decimal');
+    END IF;
+
+    IF currency IS NULL OR LENGTH(currency) <> 3 THEN
+      THROW USER EXCEPTION SEVERITY 3 MESSAGE 2951
+        VALUES('Invalid order payload: Currency must be a three-letter code');
+    END IF;
+
+    IF POSITION(SUBSTRING(currency FROM 1 FOR 1) IN 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') = 0
+      OR POSITION(SUBSTRING(currency FROM 2 FOR 1) IN 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') = 0
+      OR POSITION(SUBSTRING(currency FROM 3 FOR 1) IN 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') = 0 THEN
+      THROW USER EXCEPTION SEVERITY 3 MESSAGE 2951
+        VALUES('Invalid order payload: Currency must contain only letters');
+    END IF;
+
+    -- Copy the full input tree first so MQMD, including CorrelId, is retained.
+    SET OutputRoot = InputRoot;
+    DELETE FIELD OutputRoot.XMLNSC;
+    SET OutputRoot.XMLNSC.ProcessedOrder.OrderId = orderId;
+    SET OutputRoot.XMLNSC.ProcessedOrder.CustomerId = customerId;
+    SET OutputRoot.XMLNSC.ProcessedOrder.TotalAmount = totalAmount;
+    SET OutputRoot.XMLNSC.ProcessedOrder.Currency = currency;
+    SET OutputRoot.XMLNSC.ProcessedOrder.Status = 'ACCEPTED';
+
+    RETURN TRUE;
+  END;
+
+END MODULE;

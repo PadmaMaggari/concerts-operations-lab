@@ -1,0 +1,17 @@
+# Generated ACE build and runtime artifacts
+/build/
+*.bar
+*.trace
+*.log
+
+# Local editor and language-tool output
+.settings/
+__pycache__/
+*.py[cod]
+
+# Keep ACE source artifacts trackable if broader ignore rules are added later.
+!.project
+!*.msgflow
+!*.subflow
+!*.esql
+!*.xsd
